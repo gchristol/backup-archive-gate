@@ -8,6 +8,7 @@ Goal: standalone read-only archive verification, not restoration.
 - [x] Write developer-tool tests before adding deterministic builder and historical/index pattern scanner.
 - [x] Document supported subset, limits and no functional-restore claims; define pinned cross-platform CI.
 - [x] Pre-release CI exposed Windows Python 3.14 path-stat versus fstat ctime mismatch (CPython #157671); add identity regression and retain same-API change checks, rerun locally and on actual Windows.
+- [x] Verify the complete embedded MIT LICENSE against the tracked source and assert fixed ZIP metadata in a dedicated regression test.
 - [ ] Independent code/security review and maintainer publication approval.
 
 ## Windows pre-release regression evidence

@@ -12,6 +12,7 @@ RUNTIME = ("__init__.py", "__main__.py", "cli.py", "common.py",
 
 
 def build(destination: Path):
+    # Distribute the complete tracked MIT notice byte-for-byte in every zipapp.
     payload = {
         "__main__.py": b"from backup_archive_gate.cli import main\nraise SystemExit(main())\n",
         "LICENSE": (ROOT / "LICENSE").read_bytes(),

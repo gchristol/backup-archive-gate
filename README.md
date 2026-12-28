@@ -15,7 +15,7 @@ python tools/build_zipapp.py --output dist/backup-archive-gate.pyz
 python dist/backup-archive-gate.pyz --help
 ~~~
 
-On a Windows installation that exposes the launcher, use py -3 instead of python. The same Python archive is intended to run on Linux, macOS and Windows. See CI results for the tested runtime/platform combinations.
+On a Windows installation that exposes the launcher, use py -3 instead of python. The built archive includes the complete MIT LICENSE verbatim. The same Python archive is intended to run on Linux, macOS and Windows. See CI results for the tested runtime/platform combinations.
 
 ### 1. Record a baseline when the backup is known good
 

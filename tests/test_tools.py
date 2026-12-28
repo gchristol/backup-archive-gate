@@ -34,6 +34,26 @@ class ToolTests(unittest.TestCase):
             self.assertNotEqual(p.returncode,0)
             self.assertEqual(a.read_bytes(),before)
 
+    def test_embedded_mit_license_matches_complete_source_and_fixed_metadata(self):
+        # A name-only check would miss a truncated or substituted notice.
+        source=(ROOT/"LICENSE").read_bytes()
+        self.assertIn(b"MIT License",source)
+        self.assertIn(b"THE SOFTWARE IS PROVIDED",source)
+        with tempfile.TemporaryDirectory() as dirpath:
+            archive=pathlib.Path(dirpath)/"license-check.pyz"
+            p=subprocess.run([sys.executable,str(ROOT/"tools/build_zipapp.py"),"--output",str(archive)],
+                             capture_output=True,timeout=20,cwd=ROOT)
+            self.assertEqual(p.returncode,0,p.stdout+p.stderr)
+            with zipfile.ZipFile(archive) as zf:
+                embedded=zf.read("LICENSE")
+                self.assertEqual(embedded,source)
+                self.assertEqual(hashlib.sha256(embedded).digest(),hashlib.sha256(source).digest())
+                meta=zf.getinfo("LICENSE")
+                self.assertEqual(meta.date_time,(2026,1,1,0,0,0))
+                self.assertEqual(meta.create_system,3)
+                self.assertEqual(meta.external_attr>>16,0o100644)
+                self.assertEqual(meta.compress_type,zipfile.ZIP_STORED)
+
     def test_secret_scanner_synthetic_pattern(self):
         path=ROOT/"tools/scan_secrets.py"
         self.assertTrue(path.is_file())
