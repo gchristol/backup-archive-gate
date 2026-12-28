@@ -89,8 +89,28 @@ class Budget:
 
 
 def _signature(st: os.stat_result) -> tuple:
+    # Compare observations made with the same API throughout verification.
     return (st.st_dev, st.st_ino, st.st_mode, st.st_size,
-            st.st_mtime_ns, st.st_ctime_ns)
+            st.st_mtime_ns, st.st_ctime_ns,
+            getattr(st, "st_birthtime_ns", None),
+            getattr(st, "st_file_attributes", None),
+            getattr(st, "st_reparse_tag", None))
+
+
+def _same_open_identity(path_stat: os.stat_result, fd_stat: os.stat_result, *, windows: bool) -> bool:
+    if not windows:
+        # Preserve the full POSIX cross-API comparison as before.
+        return _signature(path_stat) == _signature(fd_stat)
+    # On Windows, CPython lstat and fstat may report different meanings for
+    # st_ctime_ns (creation versus change time) on the same file; see
+    # https://github.com/python/cpython/issues/157671.
+    # Keep ctime in each API's same-view before/after signature instead.
+    if not (path_stat.st_dev and path_stat.st_ino and fd_stat.st_dev and fd_stat.st_ino):
+        return False  # No usable volume/file identity: do not guess.
+    def cross(st):
+        return (st.st_dev, st.st_ino, stat.S_IFMT(st.st_mode),
+                st.st_size, st.st_mtime_ns, getattr(st, "st_birthtime_ns", None))
+    return cross(path_stat) == cross(fd_stat)
 
 
 def _plain_file(st: os.stat_result) -> bool:
@@ -112,13 +132,17 @@ def open_regular(path: Path):
                  getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0))
         fd = os.open(path, flags)
         current = os.fstat(fd)
-        if not _plain_file(current) or _signature(initial) != _signature(current):
+        if not _plain_file(current) or not _same_open_identity(initial, current, windows=os.name == "nt"):
             raise GateError("INPUT_CHANGED", "Input changed before reading; retry with a stable copy.", exit_code=3)
         stream = os.fdopen(fd, "rb")
         fd = None
         yield stream, current.st_size
-        if (_signature(os.fstat(stream.fileno())) != _signature(current)
-                or _signature(path.lstat()) != _signature(initial)):
+        final_fd = os.fstat(stream.fileno())
+        final_path = path.lstat()
+        if (not _plain_file(final_fd) or not _plain_file(final_path)
+                or _signature(final_fd) != _signature(current)
+                or _signature(final_path) != _signature(initial)
+                or not _same_open_identity(final_path, final_fd, windows=os.name == "nt")):
             raise GateError("INPUT_CHANGED", "Input changed during verification; retry with a stable copy.", exit_code=3)
     except OSError:
         raise GateError("IO_ERROR", "Unable to read the explicit input or verify its stability.", exit_code=3) from None
