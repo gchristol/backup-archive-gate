@@ -1,0 +1,38 @@
+name: Check
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Test read-only verifier with synthetic archives
+        run: python -m unittest discover -s tests -v
+      - name: Scan Git index and historical blobs for obvious credential patterns
+        run: python tools/scan_secrets.py
+      - name: Build release archive
+        run: python tools/build_zipapp.py --output dist/backup-archive-gate.pyz
+      - name: Smoke test release archive
+        run: python dist/backup-archive-gate.pyz --version
